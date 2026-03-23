@@ -19,6 +19,13 @@
         select * from t_msg_tmp_queue_timer where status = #{status} and send_timestamp <![CDATA[<=]]> #{nowTimestamp}
     </select>
 
+    <select id="getMsgsByStatusAndRange" resultMap="msgMap">
+        select * from t_msg_tmp_queue_timer
+        where status = #{status}
+          and send_timestamp <![CDATA[>=]]> #{startTimestamp}
+          and send_timestamp <![CDATA[<=]]> #{endTimestamp}
+    </select>
+
     <update id="batchSetStatus">
         update t_msg_tmp_queue_timer set status = #{status} where msg_id IN ${msgIdList}
     </update>
