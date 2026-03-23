@@ -1,18 +1,12 @@
 package cn.bitoffer.msgcenter.consumer;
 
-import cn.bitoffer.msgcenter.common.conf.SendMsgConf;
-import cn.bitoffer.msgcenter.constant.Constants;
-import cn.bitoffer.msgcenter.enums.MsgStatus;
-import cn.bitoffer.msgcenter.enums.PriorityEnum;
+import cn.bitoffer.msgcenter.exception.PushException;
+import cn.bitoffer.msgcenter.exception.PushFailureType;
 import cn.bitoffer.msgcenter.exception.RateLimitException;
 import cn.bitoffer.msgcenter.manager.DealMsgManager;
-import cn.bitoffer.msgcenter.manager.SendMsgManager;
-import cn.bitoffer.msgcenter.mapper.MsgQueueMapper;
-import cn.bitoffer.msgcenter.mapper.MsgRecordMapper;
-import cn.bitoffer.msgcenter.model.MsgRecordModel;
 import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
+import cn.bitoffer.msgcenter.tools.RetryDispatchService;
 import cn.bitoffer.msgcenter.utils.JSONUtil;
-import com.alibaba.fastjson.JSON;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,16 +28,7 @@ public class KafkaMsgConsumer {
     DealMsgManager dealMsgManager;
 
     @Autowired
-    MsgRecordMapper msgRecordMapper;
-
-    @Autowired
-    MsgQueueMapper msgQueueMapper;
-
-    @Autowired
-    SendMsgConf sendMsgConf;
-
-    @Autowired
-    SendMsgManager  sendMsgManager;
+    RetryDispatchService retryDispatchService;
 
     @KafkaListener(topics = "low-topic", groupId = "TEST_GROUP",concurrency = "1", containerFactory = "kafkaManualAckListenerContainerFactory")
     public void consumeLow(ConsumerRecord<?, ?> record, Acknowledgment ack, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic) {
@@ -78,13 +63,17 @@ public class KafkaMsgConsumer {
                 log.info("Kafka消费成功! Topic:" + topic + ",Message:" + msg);
             } catch (RateLimitException e) {
                 if (req != null) {
-                    handleMqRateLimit(req, e);
+                    retryDispatchService.handleFailure(req, PushFailureType.RATE_LIMITED, e.getMessage());
                 }
                 log.warn("Kafka消费触发限流，topic={}, msgId={}, retryAfter={}ms", topic, req == null ? null : req.getMsgID(), e.getRetryAfterMillis());
+            } catch (PushException e) {
+                if (req != null) {
+                    retryDispatchService.handleFailure(req, e.getFailureType(), e.getMessage());
+                }
+                log.error("Kafka消费失败分类处理，topic={}, msgId={}, failureType={}", topic, req == null ? null : req.getMsgID(), e.getFailureType(), e);
             } catch (Exception e) {
-                // 判断重试
                 if(req != null){
-                    handleMqRetryAfterFailure(req);
+                    retryDispatchService.handleFailure(req, PushFailureType.TRANSIENT_ERROR, e.getMessage());
                 }
                 e.printStackTrace();
                 log.error("Kafka消费失败！Topic:" + topic + ",Message:" + msg, e);
@@ -94,42 +83,5 @@ public class KafkaMsgConsumer {
             }
         }
     }
-
-    private void handleMqRateLimit(SendMsgReq req, RateLimitException e) {
-        sleepQuietly(e.getRetryAfterMillis());
-        sendMsgManager.SendToMq(req);
-    }
-
-    private void sleepQuietly(long retryAfterMillis) {
-        try {
-            Thread.sleep(Math.max(retryAfterMillis, 1L));
-        } catch (InterruptedException interruptedException) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-
-
-    private void handleMqRetryAfterFailure(SendMsgReq req){
-        // 增加重试次数并检查是否达到上限
-        MsgRecordModel mrd = msgRecordMapper.getMsgById(req.getMsgID());
-
-        if(mrd.getRetryCount() >= sendMsgConf.getMaxRetryCount()){
-            log.info("消息"+req.getMsgID()+"已达到最大重试次数，不再重试:"+ sendMsgConf.getMaxRetryCount());
-            // 更新消息状态为最终失败
-            msgRecordMapper.setStatus(req.getMsgID(), MsgStatus.Failed.getStatus());
-            return;
-        }
-        // 增加重试次数
-        int newCount = mrd.getRetryCount()+1;
-        msgRecordMapper.incrementRetryCount(req.getMsgID(),newCount);
-
-        // 重新发送消息到重试队列
-        req.setPriority(PriorityEnum.PRIORITY_RETRY.getPriorty());
-        sendMsgManager.SendToMq(req);
-    }
-
 }
-
-
 

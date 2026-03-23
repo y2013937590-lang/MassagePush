@@ -38,6 +38,11 @@ public class MsgRecordServiceImpl implements MsgRecordService {
     }
 
     @Override
+    public MsgRecordModel GetMsgRecord(String msgId) {
+        return msgRecordMapper.getMsgById(msgId);
+    }
+
+    @Override
     public void CreateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status) {
         // 6. 存储消息发送记录
         MsgRecordModel msgRd = new MsgRecordModel();
@@ -52,6 +57,7 @@ public class MsgRecordServiceImpl implements MsgRecordService {
         msgRd.setStatus(status.getStatus());
         try{
             msgRecordMapper.save(msgRd);
+            invalidateMsgRecordCache(msgId);
         }catch (Exception e){
             log.error("存储消息发送记录失败， msgId",msgRd.getMsgId());
         }
@@ -73,16 +79,44 @@ public class MsgRecordServiceImpl implements MsgRecordService {
             msgRd.setStatus(status.getStatus());
             try{
                 msgRecordMapper.save(msgRd);
+                invalidateMsgRecordCache(msgId);
             }catch (Exception e){
                 log.error("存储消息发送记录失败， msgId",msgRd.getMsgId());
             }
         }else{
             try{
                 msgRecordMapper.setStatus(msgId,status.getStatus());
+                invalidateMsgRecordCache(msgId);
             }catch (Exception e){
                 log.error("更新消息发送记录状态失败， msgId,status",msgRd.getMsgId(),status);
             }
         }
+    }
+
+    @Override
+    public MsgRecordModel GetOrCreateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status) {
+        MsgRecordModel msgRecord = msgRecordMapper.getMsgById(msgId);
+        if (msgRecord != null) {
+            return msgRecord;
+        }
+        CreateMsgRecord(msgId, sendMsgReq, tp, status);
+        return msgRecordMapper.getMsgById(msgId);
+    }
+
+    @Override
+    public boolean TryUpdateStatus(String msgId, MsgStatus currentStatus, MsgStatus targetStatus) {
+        int updatedRows = msgRecordMapper.updateStatusIfCurrent(msgId, currentStatus.getStatus(), targetStatus.getStatus());
+        if (updatedRows > 0) {
+            invalidateMsgRecordCache(msgId);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void UpdateStatus(String msgId, MsgStatus status) {
+        msgRecordMapper.setStatus(msgId, status.getStatus());
+        invalidateMsgRecordCache(msgId);
     }
 
     public MsgRecordModel getMsgRecordWithCache(String msgId) {
@@ -103,5 +137,12 @@ public class MsgRecordServiceImpl implements MsgRecordService {
         redisTemplate.opsForValue().set(msgRecordCacheKey,JSONUtil.toJsonString(mr), Duration.ofSeconds(30));
 
         return mr;
+    }
+
+    private void invalidateMsgRecordCache(String msgId) {
+        if (StringUtils.isEmpty(msgId)) {
+            return;
+        }
+        redisTemplate.delete(Constants.REDIS_KEY_MES_RECORD + msgId);
     }
 }

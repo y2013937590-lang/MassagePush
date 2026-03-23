@@ -12,6 +12,10 @@ public interface MsgRecordMapper {
 
     void setStatus(@Param("msgId") String msgId,@Param("status") int status);
 
+    int updateStatusIfCurrent(@Param("msgId") String msgId,
+                              @Param("currentStatus") int currentStatus,
+                              @Param("newStatus") int newStatus);
+
     void incrementRetryCount(@Param("msgId") String msgId,@Param("newCount") int newCount);
 
     MsgRecordModel getMsgById(@Param("msgId") String msgId);

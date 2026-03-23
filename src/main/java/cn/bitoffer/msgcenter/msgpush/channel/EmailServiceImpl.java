@@ -1,15 +1,17 @@
 package cn.bitoffer.msgcenter.msgpush.channel;
 
 import cn.bitoffer.msgcenter.common.conf.SendMsgConf;
-import cn.bitoffer.msgcenter.exception.BusinessException;
-import cn.bitoffer.msgcenter.exception.ErrorCode;
+import cn.bitoffer.msgcenter.exception.PushException;
+import cn.bitoffer.msgcenter.exception.PushFailureType;
 import cn.bitoffer.msgcenter.msgpush.MsgPushService;
 import cn.bitoffer.msgcenter.msgpush.base.ChannelMsgBase;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.mail.*;
+import javax.mail.internet.AddressException;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
 import java.util.Properties;
@@ -24,6 +26,12 @@ public class EmailServiceImpl implements MsgPushService {
     @Override
     public void pushMsg(ChannelMsgBase msgBase) {
         log.info("发送 Email !!!!! content:"+msgBase.getContent());
+        if (StringUtils.isBlank(msgBase.getTo())) {
+            throw new PushException(PushFailureType.INVALID_RECIPIENT, "email recipient is blank");
+        }
+        if (StringUtils.isBlank(msgBase.getContent())) {
+            throw new PushException(PushFailureType.CONTENT_ERROR, "email content is blank");
+        }
 
         // SMTP服务器配置
         String host = sendMsgConf.getEmailHost(); // SMTP服务器地址
@@ -64,10 +72,13 @@ public class EmailServiceImpl implements MsgPushService {
             // 发送邮件
             Transport.send(message);
             log.info("邮件发送成功！");
+        } catch (AddressException | SendFailedException e) {
+            log.info("邮件发送失败，收件人无效");
+            throw new PushException(PushFailureType.INVALID_RECIPIENT, "invalid email recipient");
         } catch (MessagingException e) {
             e.printStackTrace();
             log.info("邮件发送失败！");
-            throw new BusinessException(ErrorCode.PUSH_MSG_ERROR," email push msg error");
+            throw new PushException(PushFailureType.TRANSIENT_ERROR, "email push msg error");
         }
     }
 }

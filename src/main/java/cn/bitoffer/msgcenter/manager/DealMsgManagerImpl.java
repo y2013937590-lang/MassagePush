@@ -2,22 +2,18 @@ package cn.bitoffer.msgcenter.manager;
 
 import cn.bitoffer.msgcenter.enums.ChannelEnum;
 import cn.bitoffer.msgcenter.enums.MsgStatus;
+import cn.bitoffer.msgcenter.exception.PushException;
+import cn.bitoffer.msgcenter.exception.PushFailureType;
 import cn.bitoffer.msgcenter.exception.RateLimitException;
-import cn.bitoffer.msgcenter.mapper.MsgRecordMapper;
-import cn.bitoffer.msgcenter.mapper.TemplateMapper;
 import cn.bitoffer.msgcenter.model.MsgRecordModel;
 import cn.bitoffer.msgcenter.model.TemplateModel;
 import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
 import cn.bitoffer.msgcenter.msgpush.MsgPushService;
 import cn.bitoffer.msgcenter.msgpush.base.ChannelMsgBase;
-import cn.bitoffer.msgcenter.msgpush.channel.EmailServiceImpl;
-import cn.bitoffer.msgcenter.msgpush.channel.LarkServiceImpl;
-import cn.bitoffer.msgcenter.msgpush.channel.SMSServiceImpl;
 import cn.bitoffer.msgcenter.service.TemplateService;
 import cn.bitoffer.msgcenter.tools.MsgRecordService;
 import cn.bitoffer.msgcenter.tools.RateLimitResult;
 import cn.bitoffer.msgcenter.tools.RateLimitService;
-import cn.bitoffer.msgcenter.utils.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +57,31 @@ public class DealMsgManagerImpl implements DealMsgManager{
 
         // 1. 查找模板
         TemplateModel tp = templateService.GetTemplateWithCache(sendMsgReq.getTemplateId());
+        if (tp == null) {
+            throw new PushException(PushFailureType.CONTENT_ERROR, "template not found");
+        }
+        MsgRecordModel msgRecord = msgRecordService.GetOrCreateMsgRecord(
+                sendMsgReq.getMsgID(),
+                sendMsgReq,
+                tp,
+                MsgStatus.Pending
+        );
+        if (msgRecord == null) {
+            log.error("消息记录不存在且创建失败，msgId={}", sendMsgReq.getMsgID());
+            return;
+        }
+        if (msgRecord.getStatus() == MsgStatus.Succeed.getStatus()) {
+            log.info("消息已成功发送，跳过重复投递，msgId={}", sendMsgReq.getMsgID());
+            return;
+        }
+        // 只有把记录从 Pending 抢成 Processing 的线程，才能真正调用下游渠道。
+        if (!msgRecordService.TryUpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Pending, MsgStatus.Processiong)) {
+            MsgRecordModel latestRecord = msgRecordService.GetMsgRecord(sendMsgReq.getMsgID());
+            log.info("消息已被其他线程接管或等待重试，msgId={}, status={}",
+                    sendMsgReq.getMsgID(),
+                    latestRecord == null ? null : latestRecord.getStatus());
+            return;
+        }
 
         // 2.替换模板中的变量
         String msgContent = replaceStr(tp.getContent(),sendMsgReq.getTemplateData());
@@ -76,6 +97,9 @@ public class DealMsgManagerImpl implements DealMsgManager{
 
         // 4. 根据渠道，获取具体的推送策略 Email|Lark|SMS
         MsgPushService msgService = channelStrategyMap.get(tp.getChannel());
+        if (msgService == null) {
+            throw new PushException(PushFailureType.CONTENT_ERROR, "channel service not found");
+        }
 
         // 5. 真正发送前再做限流，保证保护的是下游渠道而不是入站接口。
         RateLimitResult rateLimitResult = rateLimitService.tryAcquire(
@@ -84,23 +108,25 @@ public class DealMsgManagerImpl implements DealMsgManager{
                 sendMsgReq.getSendTimestamp() != null
         );
         if (!rateLimitResult.isAllowed()) {
+            msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Failed);
             throw new RateLimitException(rateLimitResult.getRetryAfterMillis());
         }
 
-        // 6. 调用具体策略服务去推送消息
-        msgService.pushMsg(base);
-
-        // 7. 存储消息发送记录
         try{
-            msgRecordService.CreateOrUpdateMsgRecord(sendMsgReq.getMsgID(),sendMsgReq,tp, MsgStatus.Succeed);
-        }catch (Exception e){
-            log.error("存储消息发送记录失败， msgId",sendMsgReq.getMsgID());
+            // 6. 调用具体策略服务去推送消息
+            msgService.pushMsg(base);
+            msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Succeed);
+        } catch (RuntimeException e) {
+            msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Failed);
+            throw e;
         }
-
     }
 
     private String replaceStr(String template,Map<String,String> paramsMap) {
         String remark = template;
+        if (paramsMap == null || paramsMap.isEmpty()) {
+            return remark;
+        }
         for (Map.Entry<String, String> entry : paramsMap.entrySet()) {
             remark = StringUtils.replace(remark, "${" + entry.getKey() + "}", entry.getValue());
         }
