@@ -1,14 +1,11 @@
 package cn.bitoffer.msgcenter.consumer;
 
 import cn.bitoffer.common.redis.ReentrantDistributeLock;
-import cn.bitoffer.msgcenter.common.conf.SendMsgConf;
 import cn.bitoffer.msgcenter.constant.Constants;
 import cn.bitoffer.msgcenter.consumer.poll.MysqlMsgPollTask;
 import cn.bitoffer.msgcenter.enums.MsgStatus;
 import cn.bitoffer.msgcenter.enums.PriorityEnum;
-import cn.bitoffer.msgcenter.manager.SendMsgManager;
 import cn.bitoffer.msgcenter.mapper.MsgQueueMapper;
-import cn.bitoffer.msgcenter.mapper.MsgRecordMapper;
 import cn.bitoffer.msgcenter.model.MsgQueueModel;
 import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
 import cn.bitoffer.msgcenter.utils.JSONUtil;
@@ -18,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -35,24 +32,17 @@ public class MysqlMsgConsumer {
 
 
     @Autowired
-    MsgRecordMapper msgRecordMapper;
-
-    @Autowired
-    SendMsgConf sendMsgConf;
-
-    @Autowired
-    SendMsgManager sendMsgManager;
-
-    @Autowired
     ReentrantDistributeLock reentrantDistributeLock;
 
     private static final int LOCK_RETRY_INTERVAL_SECONDS = 10;
+    private static final long LOCK_RETRY_INTERVAL_MILLIS = LOCK_RETRY_INTERVAL_SECONDS * 1000L;
 
-    private HashMap<PriorityEnum,Boolean> isLeaderMap = new HashMap<>();
+    private final Map<PriorityEnum, Boolean> isLeaderMap = new EnumMap<>(PriorityEnum.class);
+    private final Map<PriorityEnum, Long> nextLockAttemptTimeMap = new EnumMap<>(PriorityEnum.class);
 
 
     @Scheduled(fixedRate = 1000)
-    public void consumeLow() throws InterruptedException {
+    public void consumeLow() {
         consumeMySQLMsgWithLeaderCheck(PriorityEnum.PRIORITY_LOW,10);
         consumeMySQLMsgWithLeaderCheck(PriorityEnum.PRIORITY_MIDDLE,30);
         consumeMySQLMsgWithLeaderCheck(PriorityEnum.PRIORITY_HIGH,60);
@@ -60,22 +50,27 @@ public class MysqlMsgConsumer {
     }
 
     private void consumeMySQLMsgWithLeaderCheck(PriorityEnum priorityEnum,int pullNum) {
-        if (isLeaderMap.get(priorityEnum) != null && isLeaderMap.get(priorityEnum)){
+        if (Boolean.TRUE.equals(isLeaderMap.get(priorityEnum))){
             consumeMySQLMsg(priorityEnum,pullNum);
-        }else{
-            // 作为备用节点，定期尝试获取锁
-            log.info(PriorityEnum.GetPriorityStr(priorityEnum.getPriorty())+"消费者作为备用节点，等待成为主节点");
-            try{
-                Thread.sleep(LOCK_RETRY_INTERVAL_SECONDS*1000);
-            }catch (Exception e){
-                log.error("定时异常");
-            }
-            boolean isLeader = tryBeLeader(priorityEnum);
-            if (isLeader) {
-                log.info("Low优先级消费者从备用节点升级为主节点");
-                isLeaderMap.put(priorityEnum,true);
-            }
+            return;
         }
+
+        long now = System.currentTimeMillis();
+        Long nextAttemptTime = nextLockAttemptTimeMap.get(priorityEnum);
+        if (nextAttemptTime != null && now < nextAttemptTime) {
+            return;
+        }
+
+        // 非 leader 节点快速返回，只在到达重试窗口时再抢锁，避免阻塞整个调度线程。
+        log.info("{}消费者作为备用节点，等待成为主节点", PriorityEnum.GetPriorityStr(priorityEnum.getPriorty()));
+        boolean isLeader = tryBeLeader(priorityEnum);
+        if (isLeader) {
+            log.info("{}优先级消费者从备用节点升级为主节点", PriorityEnum.GetPriorityStr(priorityEnum.getPriorty()));
+            isLeaderMap.put(priorityEnum,true);
+            nextLockAttemptTimeMap.remove(priorityEnum);
+            return;
+        }
+        nextLockAttemptTimeMap.put(priorityEnum, now + LOCK_RETRY_INTERVAL_MILLIS);
     }
 
     private boolean tryBeLeader(PriorityEnum priorityEnum){
