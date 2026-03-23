@@ -20,4 +20,6 @@ public interface MsgRecordService {
     boolean TryUpdateStatus(String msgId, MsgStatus currentStatus, MsgStatus targetStatus);
 
     void UpdateStatus(String msgId, MsgStatus status);
+
+    void ResetForReplay(String msgId);
 }

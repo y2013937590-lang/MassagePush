@@ -11,6 +11,7 @@ import cn.bitoffer.msgcenter.model.MsgQueueTimerModel;
 import cn.bitoffer.msgcenter.model.dto.DltMsgReq;
 import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
 import cn.bitoffer.msgcenter.redis.TimerMsgCache;
+import cn.bitoffer.msgcenter.tools.DltMessageService;
 import cn.bitoffer.msgcenter.utils.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -35,6 +36,9 @@ public class SendMsgManagerImpl implements SendMsgManager{
 
     @Autowired
     TimerMsgCache timerMsgCache;
+
+    @Autowired
+    DltMessageService dltMessageService;
 
     @Override
     public String SendToMysql(SendMsgReq sendMsgReq) {
@@ -142,6 +146,7 @@ public class SendMsgManagerImpl implements SendMsgManager{
         dltMsgReq.setReason(reason);
         dltMsgReq.setRetryCount(retryCount);
         dltMsgReq.setCreatedAt(System.currentTimeMillis());
+        dltMessageService.save(dltMsgReq);
         kafkaTemplate.send("dlt-topic", JSONUtil.toJsonString(dltMsgReq));
     }
 

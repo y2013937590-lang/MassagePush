@@ -35,6 +35,13 @@
         update t_msg_record set retry_count = #{newCount} where msg_id = #{msgId}
     </update>
 
+    <update id="resetForReplay">
+        update t_msg_record
+        set status = #{status},
+            retry_count = #{retryCount}
+        where msg_id = #{msgId}
+    </update>
+
     <select id="getMsgById" resultMap="msgRecordMap">
         select * from t_msg_record where msg_id = #{msgId}
     </select>

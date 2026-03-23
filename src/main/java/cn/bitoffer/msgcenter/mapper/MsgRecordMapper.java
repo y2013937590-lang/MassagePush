@@ -18,5 +18,9 @@ public interface MsgRecordMapper {
 
     void incrementRetryCount(@Param("msgId") String msgId,@Param("newCount") int newCount);
 
+    void resetForReplay(@Param("msgId") String msgId,
+                        @Param("status") int status,
+                        @Param("retryCount") int retryCount);
+
     MsgRecordModel getMsgById(@Param("msgId") String msgId);
 }

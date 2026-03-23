@@ -8,6 +8,8 @@ public class DltMsgReq {
     private String reason;
     private int retryCount;
     private long createdAt;
+    private Long replayedAt;
+    private int replayCount;
 
     public SendMsgReq getRequest() {
         return request;
@@ -47,5 +49,21 @@ public class DltMsgReq {
 
     public void setCreatedAt(long createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Long getReplayedAt() {
+        return replayedAt;
+    }
+
+    public void setReplayedAt(Long replayedAt) {
+        this.replayedAt = replayedAt;
+    }
+
+    public int getReplayCount() {
+        return replayCount;
+    }
+
+    public void setReplayCount(int replayCount) {
+        this.replayCount = replayCount;
     }
 }

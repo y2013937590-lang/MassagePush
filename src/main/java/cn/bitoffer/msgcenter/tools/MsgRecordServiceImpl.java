@@ -119,6 +119,12 @@ public class MsgRecordServiceImpl implements MsgRecordService {
         invalidateMsgRecordCache(msgId);
     }
 
+    @Override
+    public void ResetForReplay(String msgId) {
+        msgRecordMapper.resetForReplay(msgId, MsgStatus.Pending.getStatus(), 0);
+        invalidateMsgRecordCache(msgId);
+    }
+
     public MsgRecordModel getMsgRecordWithCache(String msgId) {
         String msgRecordCacheKey = Constants.REDIS_KEY_MES_RECORD+msgId;
         String cacheMr = redisTemplate.opsForValue().get(msgRecordCacheKey);
