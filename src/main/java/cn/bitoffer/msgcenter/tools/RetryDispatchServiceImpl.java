@@ -32,19 +32,19 @@ public class RetryDispatchServiceImpl implements RetryDispatchService {
         MsgRecordModel msgRecord = msgRecordMapper.getMsgById(sendMsgReq.getMsgID());
         if (msgRecord == null) {
             log.error("处理失败重试时消息记录缺失，msgId={}, failureType={}", sendMsgReq.getMsgID(), failureType);
-            sendMsgManager.SendToDlt(sendMsgReq, failureType, reason, 0);
+            sendMsgManager.sendToDlt(sendMsgReq, failureType, reason, 0);
             return;
         }
 
         msgRecordMapper.setStatus(sendMsgReq.getMsgID(), MsgStatus.Failed.getStatus());
         if (!isRetryable(failureType)) {
-            sendMsgManager.SendToDlt(sendMsgReq, failureType, reason, msgRecord.getRetryCount());
+            sendMsgManager.sendToDlt(sendMsgReq, failureType, reason, msgRecord.getRetryCount());
             return;
         }
 
         if (msgRecord.getRetryCount() >= sendMsgConf.getMaxRetryCount()) {
             log.info("消息{}已达到最大重试次数，failureType={}", sendMsgReq.getMsgID(), failureType);
-            sendMsgManager.SendToDlt(sendMsgReq, failureType, reason, msgRecord.getRetryCount());
+            sendMsgManager.sendToDlt(sendMsgReq, failureType, reason, msgRecord.getRetryCount());
             return;
         }
 
@@ -53,7 +53,7 @@ public class RetryDispatchServiceImpl implements RetryDispatchService {
 
         // 重试统一进入定时队列，既保留原始优先级，也能做指数退避。
         sendMsgReq.setSendTimestamp(System.currentTimeMillis() + computeBackoffMillis(newRetryCount));
-        sendMsgManager.SendToTimer(sendMsgReq);
+        sendMsgManager.sendToTimer(sendMsgReq);
     }
 
     private boolean isRetryable(PushFailureType failureType) {

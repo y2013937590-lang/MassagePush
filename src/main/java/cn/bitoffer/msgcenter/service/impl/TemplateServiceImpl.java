@@ -33,7 +33,7 @@ public class TemplateServiceImpl implements TemplateService {
     RedisTemplate<String,String> redisTemplate;
 
     @Override
-    public String CreateTemplate(TemplateModel templateModel) {
+    public String createTemplate(TemplateModel templateModel) {
         // 校验参数
         if(templateModel.getChannel() == 0){
             throw new BusinessException(ErrorCode.PARAMS_ERROR,"校验 chanenl 参数出错");
@@ -51,22 +51,22 @@ public class TemplateServiceImpl implements TemplateService {
     }
 
     @Override
-    public void DeleteTemplate(String templateID) {
+    public void deleteTemplate(String templateID) {
          templateMapper.deleteById(templateID);
     }
 
     @Override
-    public void UpdateTemplate(TemplateModel templateModel) {
+    public void updateTemplate(TemplateModel templateModel) {
         templateMapper.update(templateModel);
     }
 
     @Override
-    public TemplateModel GetTemplate(String templateID) {
+    public TemplateModel getTemplate(String templateID) {
         return templateMapper.getTemplateById(templateID);
     }
 
     @Override
-    public TemplateModel GetTemplateWithCache(String templateID) {
+    public TemplateModel getTemplateWithCache(String templateID) {
         String templateCacheKey = Constants.REDIS_KEY_TEMPLATE+templateID;
         String cacheTp = redisTemplate.opsForValue().get(templateCacheKey);
         TemplateModel tp = null;

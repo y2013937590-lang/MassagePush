@@ -4,10 +4,10 @@ import cn.bitoffer.msgcenter.exception.PushFailureType;
 import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
 
 public interface SendMsgManager{
-    public String SendToMysql(SendMsgReq sendMsgReq);
-    public String SendToMq(SendMsgReq sendMsgReq);
+    String sendToMysql(SendMsgReq sendMsgReq);
+    String sendToMq(SendMsgReq sendMsgReq);
 
-    public String SendToTimer(SendMsgReq sendMsgReq);
+    String sendToTimer(SendMsgReq sendMsgReq);
 
-    public void SendToDlt(SendMsgReq sendMsgReq, PushFailureType failureType, String reason, int retryCount);
+    void sendToDlt(SendMsgReq sendMsgReq, PushFailureType failureType, String reason, int retryCount);
 }

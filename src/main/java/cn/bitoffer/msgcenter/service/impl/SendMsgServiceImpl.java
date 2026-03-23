@@ -34,12 +34,12 @@ public class SendMsgServiceImpl implements SendMsgService {
 
 
     @Override
-    public String SendMsg(SendMsgReq sendMsgReq) {
+    public String sendMsg(SendMsgReq sendMsgReq) {
         // 1.校验发送参数（略)
 
 
         // 2.查询模板&校验模板状态
-        TemplateModel tp = templateService.GetTemplateWithCache(sendMsgReq.getTemplateId());
+        TemplateModel tp = templateService.getTemplateWithCache(sendMsgReq.getTemplateId());
         if(tp.getStatus() != TemplateStatus.TEMPLATE_STATUS_NORMAL.getStatus()){
             throw new BusinessException(ErrorCode.TEMPLATE_STATUS_ERROR, "模板尚未准备好，检查模板状态");
         }
@@ -52,21 +52,21 @@ public class SendMsgServiceImpl implements SendMsgService {
 
         // 3.发送到缓冲区 定时｜Mysql 缓冲｜MQ 缓冲
         if(isTimerMsg){
-            return sendMsgManager.SendToTimer(sendMsgReq);
+            return sendMsgManager.sendToTimer(sendMsgReq);
         }
 
         String msgId = null;
         if(sendMsgConf.isMysqlAsMq()){
             // 发送到 Mysql
-            msgId = sendMsgManager.SendToMysql(sendMsgReq);
+            msgId = sendMsgManager.sendToMysql(sendMsgReq);
         }else{
             // 发送到 MQ
-            msgId = sendMsgManager.SendToMq(sendMsgReq);
+            msgId = sendMsgManager.sendToMq(sendMsgReq);
         }
 
         if (!StringUtils.isEmpty(msgId)){
             // 记录消息记录
-            msgRecordService.CreateMsgRecord(msgId,sendMsgReq,tp,MsgStatus.Pending);
+            msgRecordService.createMsgRecord(msgId,sendMsgReq,tp,MsgStatus.Pending);
         }
 
         return msgId;

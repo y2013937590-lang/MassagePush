@@ -64,7 +64,7 @@ public class MysqlMsgConsumer {
             consumeMySQLMsg(priorityEnum,pullNum);
         }else{
             // 作为备用节点，定期尝试获取锁
-            log.info(PriorityEnum.GetPriorityStr(priorityEnum.getPriorty())+"消费者作为备用节点，等待成为主节点");
+            log.info(PriorityEnum.getPriorityStr(priorityEnum.getPriorty())+"消费者作为备用节点，等待成为主节点");
             try{
                 Thread.sleep(LOCK_RETRY_INTERVAL_SECONDS*1000);
             }catch (Exception e){
@@ -80,7 +80,7 @@ public class MysqlMsgConsumer {
 
     private boolean tryBeLeader(PriorityEnum priorityEnum){
         String lockToken = System.currentTimeMillis()+Thread.currentThread().getName();
-        boolean ok = reentrantDistributeLock.lockWithDog(PriorityEnum.GetPriorityStr(priorityEnum.getPriorty())+"_MSG_LEADER_CONSUMER_JAVA",
+        boolean ok = reentrantDistributeLock.lockWithDog(PriorityEnum.getPriorityStr(priorityEnum.getPriorty())+"_MSG_LEADER_CONSUMER_JAVA",
                 lockToken, LOCK_RETRY_INTERVAL_SECONDS);
         if(!ok){
             log.warn("timer consumer get lock failed！");
@@ -92,7 +92,7 @@ public class MysqlMsgConsumer {
     private void consumeMySQLMsg(PriorityEnum priority,int pullNum){
 
         // 1. 根据有限级确定表明
-        String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.GetPriorityStr(priority.getPriorty());
+        String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.getPriorityStr(priority.getPriorty());
 
         // 2. 获取一批待处理消息
         List<MsgQueueModel> msgList = msgQueueMapper.getMsgsByStatus(tableName,MsgStatus.Pending.getStatus(),pullNum);

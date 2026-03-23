@@ -5,6 +5,6 @@ import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
 
 public interface SendMsgService {
 
-    String SendMsg(SendMsgReq sendMsgReq);
+    String sendMsg(SendMsgReq sendMsgReq);
 
 }

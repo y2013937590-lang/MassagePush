@@ -53,14 +53,14 @@ public class DealMsgManagerImpl implements DealMsgManager{
     RateLimitService rateLimitService;
 
     @Override
-    public void DealOneMsg(SendMsgReq sendMsgReq) {
+    public void dealOneMsg(SendMsgReq sendMsgReq) {
 
         // 1. 查找模板
-        TemplateModel tp = templateService.GetTemplateWithCache(sendMsgReq.getTemplateId());
+        TemplateModel tp = templateService.getTemplateWithCache(sendMsgReq.getTemplateId());
         if (tp == null) {
             throw new PushException(PushFailureType.CONTENT_ERROR, "template not found");
         }
-        MsgRecordModel msgRecord = msgRecordService.GetOrCreateMsgRecord(
+        MsgRecordModel msgRecord = msgRecordService.getOrCreateMsgRecord(
                 sendMsgReq.getMsgID(),
                 sendMsgReq,
                 tp,
@@ -75,8 +75,8 @@ public class DealMsgManagerImpl implements DealMsgManager{
             return;
         }
         // 只有把记录从 Pending 抢成 Processing 的线程，才能真正调用下游渠道。
-        if (!msgRecordService.TryUpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Pending, MsgStatus.Processiong)) {
-            MsgRecordModel latestRecord = msgRecordService.GetMsgRecord(sendMsgReq.getMsgID());
+        if (!msgRecordService.tryUpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Pending, MsgStatus.Processiong)) {
+            MsgRecordModel latestRecord = msgRecordService.getMsgRecord(sendMsgReq.getMsgID());
             log.info("消息已被其他线程接管或等待重试，msgId={}, status={}",
                     sendMsgReq.getMsgID(),
                     latestRecord == null ? null : latestRecord.getStatus());
@@ -108,16 +108,16 @@ public class DealMsgManagerImpl implements DealMsgManager{
                 sendMsgReq.getSendTimestamp() != null
         );
         if (!rateLimitResult.isAllowed()) {
-            msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Failed);
+            msgRecordService.updateStatus(sendMsgReq.getMsgID(), MsgStatus.Failed);
             throw new RateLimitException(rateLimitResult.getRetryAfterMillis());
         }
 
         try{
             // 6. 调用具体策略服务去推送消息
             msgService.pushMsg(base);
-            msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Succeed);
+            msgRecordService.updateStatus(sendMsgReq.getMsgID(), MsgStatus.Succeed);
         } catch (RuntimeException e) {
-            msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Failed);
+            msgRecordService.updateStatus(sendMsgReq.getMsgID(), MsgStatus.Failed);
             throw e;
         }
     }
