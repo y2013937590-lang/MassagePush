@@ -66,3 +66,15 @@ send-msg-conf:
   email-account: xxx
   #替换为自己的
   email-auth-code: xxx
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}

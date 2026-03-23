@@ -17,6 +17,10 @@ public interface MsgQueueTimerMapper {
 
     List<MsgQueueTimerModel> getOnTimeMsgsList(@Param("status") int status, @Param("nowTimestamp") long nowTimestamp);
 
+    int countByStatus(@Param("status") int status);
+
+    int countReadyByStatus(@Param("status") int status, @Param("nowTimestamp") long nowTimestamp);
+
     List<MsgQueueTimerModel> getMsgsByStatusAndRange(@Param("status") int status,
                                                      @Param("startTimestamp") long startTimestamp,
                                                      @Param("endTimestamp") long endTimestamp);

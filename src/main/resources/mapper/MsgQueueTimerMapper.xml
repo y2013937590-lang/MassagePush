@@ -23,6 +23,17 @@
         select * from t_msg_tmp_queue_timer where status = #{status} and send_timestamp <![CDATA[<=]]> #{nowTimestamp}
     </select>
 
+    <select id="countByStatus" resultType="int">
+        select count(1) from t_msg_tmp_queue_timer where status = #{status}
+    </select>
+
+    <select id="countReadyByStatus" resultType="int">
+        select count(1)
+        from t_msg_tmp_queue_timer
+        where status = #{status}
+          and send_timestamp <![CDATA[<=]]> #{nowTimestamp}
+    </select>
+
     <select id="getMsgsByStatusAndRange" resultMap="msgMap">
         select * from t_msg_tmp_queue_timer
         where status = #{status}
