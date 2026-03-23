@@ -5,6 +5,7 @@ import org.apache.kafka.clients.consumer.CooperativeStickyAssignor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.EnableKafka;
@@ -14,7 +15,9 @@ import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.ContainerProperties;
+import lombok.extern.slf4j.Slf4j;
 
+import javax.annotation.PostConstruct;
 import java.util.Map;
 import java.util.Optional;
 
@@ -24,10 +27,20 @@ import java.util.Optional;
  **/
 @Configuration
 @EnableKafka
+@Slf4j
 public class KafkaConfig {
 
     @Autowired
     private KafkaProperties properties;
+
+    @Value("${send-msg-conf.kafka-cooperative-rebalance-enabled:false}")
+    private boolean cooperativeRebalanceEnabled;
+
+    @Value("${send-msg-conf.kafka-static-membership-enabled:false}")
+    private boolean staticMembershipEnabled;
+
+    @Value("${send-msg-conf.kafka-group-instance-id:}")
+    private String configuredGroupInstanceId;
 
     /**
      * 创建一个新的消费者工厂
@@ -82,23 +95,40 @@ public class KafkaConfig {
         return factory;
     }
 
+    @PostConstruct
+    public void logRebalanceConfig() {
+        if (!cooperativeRebalanceEnabled) {
+            log.info("Kafka cooperative rebalance is disabled. Enable send-msg-conf.kafka-cooperative-rebalance-enabled after broker compatibility is confirmed.");
+            return;
+        }
+        log.warn("Kafka cooperative rebalance is enabled. Make sure broker version is >= 2.4 and all consumers switch together or via blue-green deployment.");
+        if (staticMembershipEnabled && !resolveGroupInstanceId().isPresent()) {
+            log.warn("Kafka static membership is enabled but no group.instance.id was resolved. Set send-msg-conf.kafka-group-instance-id or MSGCENTER_INSTANCE_ID/POD_NAME/HOSTNAME.");
+        }
+    }
+
     private Map<String, Object> buildConsumerProperties(boolean autoCommit) {
         Map<String, Object> map = properties.buildConsumerProperties();
         map.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, autoCommit);
-        // CooperativeStickyAssignor 只有在整组实例都切换后才会生效，但代码侧先具备该能力。
-        map.put(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, CooperativeStickyAssignor.class.getName());
         // 控制单次 poll 的处理体量，避免慢渠道把 consumer 自己拖出 group。
         map.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 5);
         map.put(ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, 60000);
-        resolveGroupInstanceId().ifPresent(instanceId ->
-                map.put(ConsumerConfig.GROUP_INSTANCE_ID_CONFIG, instanceId)
-        );
+        if (cooperativeRebalanceEnabled) {
+            // 只有显式开启时才切到 cooperative，避免部署时无感更换 rebalance 协议。
+            map.put(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, CooperativeStickyAssignor.class.getName());
+        }
+        if (staticMembershipEnabled) {
+            resolveGroupInstanceId().ifPresent(instanceId ->
+                    map.put(ConsumerConfig.GROUP_INSTANCE_ID_CONFIG, instanceId)
+            );
+        }
         return map;
     }
 
     private Optional<String> resolveGroupInstanceId() {
         // 只在显式提供实例标识时开启 static membership，避免本地多实例共用 hostname 发生冲突。
         String instanceId = firstNonBlank(
+                configuredGroupInstanceId,
                 System.getenv("MSGCENTER_INSTANCE_ID"),
                 System.getenv("POD_NAME"),
                 System.getenv("HOSTNAME")
