@@ -11,6 +11,7 @@ import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
 import cn.bitoffer.msgcenter.msgpush.MsgPushService;
 import cn.bitoffer.msgcenter.msgpush.base.ChannelMsgBase;
 import cn.bitoffer.msgcenter.service.TemplateService;
+import cn.bitoffer.msgcenter.tools.MessageMetrics;
 import cn.bitoffer.msgcenter.tools.MsgRecordService;
 import cn.bitoffer.msgcenter.tools.RateLimitResult;
 import cn.bitoffer.msgcenter.tools.RateLimitService;
@@ -51,6 +52,9 @@ public class DealMsgManagerImpl implements DealMsgManager{
 
     @Autowired
     RateLimitService rateLimitService;
+
+    @Autowired
+    MessageMetrics messageMetrics;
 
     @Override
     public void DealOneMsg(SendMsgReq sendMsgReq) {
@@ -108,6 +112,7 @@ public class DealMsgManagerImpl implements DealMsgManager{
                 sendMsgReq.getSendTimestamp() != null
         );
         if (!rateLimitResult.isAllowed()) {
+            messageMetrics.recordRateLimited(tp.getChannel(), sendMsgReq.getSendTimestamp() != null);
             msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Failed);
             throw new RateLimitException(rateLimitResult.getRetryAfterMillis());
         }
@@ -116,8 +121,11 @@ public class DealMsgManagerImpl implements DealMsgManager{
             // 6. 调用具体策略服务去推送消息
             msgService.pushMsg(base);
             msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Succeed);
+            messageMetrics.recordPushResult(tp.getChannel(), true);
         } catch (RuntimeException e) {
+            // 这里记录的是“真正调用下游渠道”后的失败，不和模板/参数校验失败混在一起。
             msgRecordService.UpdateStatus(sendMsgReq.getMsgID(), MsgStatus.Failed);
+            messageMetrics.recordPushResult(tp.getChannel(), false);
             throw e;
         }
     }

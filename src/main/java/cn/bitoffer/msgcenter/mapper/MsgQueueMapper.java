@@ -16,6 +16,8 @@ public interface MsgQueueMapper {
 
     List<MsgQueueModel> getMsgsByStatus(@Param("tableName") String tableName,@Param("status") int status,@Param("limit") int limit);
 
+    int countByStatus(@Param("tableName") String tableName,@Param("status") int status);
+
     void batchSetStatus(@Param("tableName") String tableName,@Param("msgIdList") String msgIdList,@Param("status") int status);
 
     void setStatus(@Param("tableName") String tableName,@Param("msgId") String msgId,@Param("status") int status);

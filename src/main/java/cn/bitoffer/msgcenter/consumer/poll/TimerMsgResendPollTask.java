@@ -54,9 +54,11 @@ public class TimerMsgResendPollTask {
                 recordStatus = MsgStatus.Failed;
             }
         } else if (dispatchWithRetry(sendMsgReq)) {
+            // 定时队列只负责“按时转发”，真正发信结果仍由后续 MQ/MySQL 消费链路更新。
             timerMsgStatus = MsgStatus.Succeed;
             recordStatus = MsgStatus.Pending;
         } else {
+            // 这里保留 Pending，依赖后续对账和补偿重新拉起，避免错误地把失败转发标成成功。
             log.error("定时消息转发失败，msgId={}, 将恢复为Pending等待下次补偿", sendMsgReq.getMsgID());
         }
 
@@ -72,6 +74,7 @@ public class TimerMsgResendPollTask {
             dispatch(sendMsgReq);
             return true;
         } catch (Exception firstException) {
+            // 这里仅做一次快速兜底，避免 Redis/DB/Kafka 的瞬时抖动直接吞掉定时触发。
             log.warn("定时消息首次转发失败，msgId={}, retrying once", sendMsgReq.getMsgID(), firstException);
             try {
                 dispatch(sendMsgReq);

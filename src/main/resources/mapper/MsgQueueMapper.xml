@@ -28,6 +28,10 @@
         select * from ${tableName} where status = #{status} LIMIT #{limit}
     </select>
 
+    <select id="countByStatus" resultType="int">
+        select count(1) from ${tableName} where status = #{status}
+    </select>
+
     <update id="setStatus">
         update ${tableName} set status = #{status} where msg_id = #{msgId}
     </update>
