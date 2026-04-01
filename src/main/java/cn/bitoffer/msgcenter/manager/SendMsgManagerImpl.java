@@ -3,12 +3,15 @@ package cn.bitoffer.msgcenter.manager;
 import cn.bitoffer.msgcenter.constant.Constants;
 import cn.bitoffer.msgcenter.enums.MsgStatus;
 import cn.bitoffer.msgcenter.enums.PriorityEnum;
+import cn.bitoffer.msgcenter.exception.PushFailureType;
 import cn.bitoffer.msgcenter.mapper.MsgQueueMapper;
 import cn.bitoffer.msgcenter.mapper.MsgQueueTimerMapper;
 import cn.bitoffer.msgcenter.model.MsgQueueModel;
 import cn.bitoffer.msgcenter.model.MsgQueueTimerModel;
+import cn.bitoffer.msgcenter.model.dto.DltMsgReq;
 import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
 import cn.bitoffer.msgcenter.redis.TimerMsgCache;
+import cn.bitoffer.msgcenter.tools.DltMessageService;
 import cn.bitoffer.msgcenter.utils.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -34,6 +37,9 @@ public class SendMsgManagerImpl implements SendMsgManager{
     @Autowired
     TimerMsgCache timerMsgCache;
 
+    @Autowired
+    DltMessageService dltMessageService;
+
     @Override
     public String SendToMysql(SendMsgReq sendMsgReq) {
         // 1. 生成消息 Id; msgId
@@ -54,6 +60,15 @@ public class SendMsgManagerImpl implements SendMsgManager{
 
         // 3.根据优先级确定要存入的表的表名    low|middle|high|retry
         String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.GetPriorityStr(sendMsgReq.getPriority());
+
+        MsgQueueModel existedMsg = msgQueueMapper.getMsgById(tableName, sendMsgReq.getMsgID());
+        if (existedMsg != null) {
+            if (existedMsg.getStatus() != MsgStatus.Succeed.getStatus()) {
+                // 定时重试沿用原 msgId 时，直接复活原队列记录，避免唯一键冲突。
+                msgQueueMapper.setStatus(tableName, sendMsgReq.getMsgID(), MsgStatus.Pending.getStatus());
+            }
+            return sendMsgReq.getMsgID();
+        }
 
         // 4.存入数据库
         try{
@@ -89,7 +104,10 @@ public class SendMsgManagerImpl implements SendMsgManager{
     @Override
     public String SendToTimer(SendMsgReq sendMsgReq) {
         // 生成消息 ID
-        String msgId = UUID.randomUUID().toString();
+        String msgId = sendMsgReq.getMsgID();
+        if (StringUtils.isEmpty(msgId)) {
+            msgId = UUID.randomUUID().toString();
+        }
         sendMsgReq.setMsgID(msgId);
 
         //序列化整个请求为 String
@@ -102,13 +120,34 @@ public class SendMsgManagerImpl implements SendMsgManager{
         newMsgModel.setSendTimestamp(sendMsgReq.getSendTimestamp());
         newMsgModel.setStatus(MsgStatus.Pending.getStatus());
 
-        // 存入数据库
-        msgQueueTimerMapper.save(newMsgModel);
+        MsgQueueTimerModel existedTimerMsg = msgQueueTimerMapper.getByMsgId(msgId);
+        if (existedTimerMsg == null) {
+            msgQueueTimerMapper.save(newMsgModel);
+        } else {
+            msgQueueTimerMapper.updateRetryInfo(
+                    msgId,
+                    mqData,
+                    newMsgModel.getSendTimestamp(),
+                    MsgStatus.Pending.getStatus()
+            );
+        }
 
         // 时间点，存入 ZSET；
         timerMsgCache.cacheSaveMsgTimePoint(newMsgModel.getSendTimestamp());
 
         return msgId;
+    }
+
+    @Override
+    public void SendToDlt(SendMsgReq sendMsgReq, PushFailureType failureType, String reason, int retryCount) {
+        DltMsgReq dltMsgReq = new DltMsgReq();
+        dltMsgReq.setRequest(sendMsgReq);
+        dltMsgReq.setFailureType(failureType);
+        dltMsgReq.setReason(reason);
+        dltMsgReq.setRetryCount(retryCount);
+        dltMsgReq.setCreatedAt(System.currentTimeMillis());
+        dltMessageService.save(dltMsgReq);
+        kafkaTemplate.send("dlt-topic", JSONUtil.toJsonString(dltMsgReq));
     }
 
 }

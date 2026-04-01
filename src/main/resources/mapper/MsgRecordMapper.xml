@@ -24,8 +24,22 @@
         update t_msg_record set status = #{status} where msg_id = #{msgId}
     </update>
 
+    <update id="updateStatusIfCurrent">
+        update t_msg_record
+        set status = #{newStatus}
+        where msg_id = #{msgId}
+          and status = #{currentStatus}
+    </update>
+
     <update id="incrementRetryCount">
         update t_msg_record set retry_count = #{newCount} where msg_id = #{msgId}
+    </update>
+
+    <update id="resetForReplay">
+        update t_msg_record
+        set status = #{status},
+            retry_count = #{retryCount}
+        where msg_id = #{msgId}
     </update>
 
     <select id="getMsgById" resultMap="msgRecordMap">
