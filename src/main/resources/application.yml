@@ -60,6 +60,9 @@ send-msg-conf:
   mysql-as-mq : true
   open-cache: true
   max-retry-count: 5
+  kafka-cooperative-rebalance-enabled: false
+  kafka-static-membership-enabled: false
+  kafka-group-instance-id:
   email-host: smtp.qq.com
   email-port: 587
   #替换为自己的
