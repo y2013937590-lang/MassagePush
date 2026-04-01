@@ -3,8 +3,6 @@ package cn.bitoffer.msgcenter.consumer.poll;
 import cn.bitoffer.msgcenter.common.conf.SendMsgConf;
 import cn.bitoffer.msgcenter.enums.MsgStatus;
 import cn.bitoffer.msgcenter.enums.TemplateStatus;
-import cn.bitoffer.msgcenter.exception.BusinessException;
-import cn.bitoffer.msgcenter.exception.ErrorCode;
 import cn.bitoffer.msgcenter.manager.SendMsgManager;
 import cn.bitoffer.msgcenter.mapper.MsgQueueTimerMapper;
 import cn.bitoffer.msgcenter.model.TemplateModel;
@@ -41,42 +39,55 @@ public class TimerMsgResendPollTask {
     public void asyncHandleMsg(String  reqStr) {
         SendMsgReq sendMsgReq = JSONUtil.parseObject(reqStr,SendMsgReq.class);
         if (sendMsgReq == null){
+            log.error("定时消息解析失败，req={}", reqStr);
             return;
         }
+
+        MsgStatus timerMsgStatus = MsgStatus.Pending;
+        MsgStatus recordStatus = null;
+
         TemplateModel tp = templateService.GetTemplateWithCache(sendMsgReq.getTemplateId());
-        if(tp.getStatus() != TemplateStatus.TEMPLATE_STATUS_NORMAL.getStatus()){
-            throw new BusinessException(ErrorCode.TEMPLATE_STATUS_ERROR, "模板尚未准备好，检查模板状态");
+        if(tp == null || tp.getStatus() != TemplateStatus.TEMPLATE_STATUS_NORMAL.getStatus()){
+            log.error("定时消息模板不可用，msgId={}, templateId={}", sendMsgReq.getMsgID(), sendMsgReq.getTemplateId());
+            timerMsgStatus = MsgStatus.Failed;
+            if (tp != null) {
+                recordStatus = MsgStatus.Failed;
+            }
+        } else if (dispatchWithRetry(sendMsgReq)) {
+            timerMsgStatus = MsgStatus.Succeed;
+            recordStatus = MsgStatus.Pending;
+        } else {
+            log.error("定时消息转发失败，msgId={}, 将恢复为Pending等待下次补偿", sendMsgReq.getMsgID());
         }
-        boolean success = false;
+
+        if (recordStatus != null) {
+            msgRecordService.CreateOrUpdateMsgRecord(sendMsgReq.getMsgID(),sendMsgReq,tp,recordStatus);
+        }
+
+        msgQueueTimerMapper.setStatus(sendMsgReq.getMsgID(), timerMsgStatus.getStatus());
+    }
+
+    private boolean dispatchWithRetry(SendMsgReq sendMsgReq) {
         try {
-            if(sendMsgConf.isMysqlAsMq()){
-                // 发送到 Mysql
-                sendMsgManager.SendToMysql(sendMsgReq);
-            }else{
-                // 发送到 MQ
-                sendMsgManager.SendToMq(sendMsgReq);
+            dispatch(sendMsgReq);
+            return true;
+        } catch (Exception firstException) {
+            log.warn("定时消息首次转发失败，msgId={}, retrying once", sendMsgReq.getMsgID(), firstException);
+            try {
+                dispatch(sendMsgReq);
+                return true;
+            } catch (Exception secondException) {
+                log.error("定时消息重试转发仍失败，msgId={}", sendMsgReq.getMsgID(), secondException);
+                return false;
             }
-            success = true;
-        }catch (Exception e){
-            // 重试一次
-            if(sendMsgConf.isMysqlAsMq()){
-                // 发送到 Mysql
-                sendMsgManager.SendToMysql(sendMsgReq);
-            }else{
-                // 发送到 MQ
-                sendMsgManager.SendToMq(sendMsgReq);
-            }
-            success = true;
         }
+    }
 
-        // 2.更新消息记录状态
-        if (success) {
-            msgRecordService.CreateOrUpdateMsgRecord(sendMsgReq.getMsgID(),sendMsgReq,tp,MsgStatus.Pending);
-        }else{
-            msgRecordService.CreateOrUpdateMsgRecord(sendMsgReq.getMsgID(),sendMsgReq,tp,MsgStatus.Failed);
+    private void dispatch(SendMsgReq sendMsgReq) {
+        if(sendMsgConf.isMysqlAsMq()){
+            sendMsgManager.SendToMysql(sendMsgReq);
+            return;
         }
-
-        // 将msgId消息变为处理中Succeed
-        msgQueueTimerMapper.setStatus(sendMsgReq.getMsgID(), MsgStatus.Succeed.getStatus());
+        sendMsgManager.SendToMq(sendMsgReq);
     }
 }

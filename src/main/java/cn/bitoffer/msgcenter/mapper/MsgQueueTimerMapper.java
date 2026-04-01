@@ -15,6 +15,10 @@ public interface MsgQueueTimerMapper {
 
     List<MsgQueueTimerModel> getOnTimeMsgsList(@Param("status") int status, @Param("nowTimestamp") long nowTimestamp);
 
+    List<MsgQueueTimerModel> getMsgsByStatusAndRange(@Param("status") int status,
+                                                     @Param("startTimestamp") long startTimestamp,
+                                                     @Param("endTimestamp") long endTimestamp);
+
     void batchSetStatus(@Param("msgIdList") String msgIdList,@Param("status") int status);
 
     void setStatus(@Param("msgId") String msgId,@Param("status") int status);

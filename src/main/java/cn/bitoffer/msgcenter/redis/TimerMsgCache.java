@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Component
 @Slf4j
@@ -23,9 +24,21 @@ public class TimerMsgCache {
         redisTemplate.opsForZSet().add(GetCacheKey(), sendTimestamp, sendTimestamp);
     }
 
+    public void cacheSaveMsgTimePoints(Collection<Long> sendTimestamps){
+        if (sendTimestamps == null || sendTimestamps.isEmpty()) {
+            return;
+        }
+        Set<Long> uniqueTimePoints = sendTimestamps.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        for (Long sendTimestamp : uniqueTimePoints) {
+            cacheSaveMsgTimePoint(sendTimestamp);
+        }
+    }
+
     public List<String> getOnTimePointsFromCache(){
         try {
-            List<String>  result = excuteScript(GetCacheKey(),0l, System.currentTimeMillis()/1000);
+            List<String>  result = excuteScript(GetCacheKey(),0L, System.currentTimeMillis());
             return result;
         } catch (Exception e) {
             e.printStackTrace();
