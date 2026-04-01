@@ -53,11 +53,13 @@ public class TemplateServiceImpl implements TemplateService {
     @Override
     public void DeleteTemplate(String templateID) {
          templateMapper.deleteById(templateID);
+         invalidateTemplateCache(templateID);
     }
 
     @Override
     public void UpdateTemplate(TemplateModel templateModel) {
         templateMapper.update(templateModel);
+        invalidateTemplateCache(templateModel.getTemplateId());
     }
 
     @Override
@@ -84,5 +86,13 @@ public class TemplateServiceImpl implements TemplateService {
         redisTemplate.opsForValue().set(templateCacheKey,JSONUtil.toJsonString(tp), Duration.ofSeconds(30));
 
         return tp;
+    }
+
+    private void invalidateTemplateCache(String templateId) {
+        if (StringUtils.isEmpty(templateId)) {
+            return;
+        }
+        // 模板更新/删除后立即删缓存，避免后续 30 秒内继续读到脏数据。
+        redisTemplate.delete(Constants.REDIS_KEY_TEMPLATE + templateId);
     }
 }
