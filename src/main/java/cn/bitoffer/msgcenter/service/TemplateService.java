@@ -4,13 +4,13 @@ import cn.bitoffer.msgcenter.model.TemplateModel;
 
 public interface TemplateService {
 
-    String CreateTemplate(TemplateModel templateModel);
+    String createTemplate(TemplateModel templateModel);
 
-    void DeleteTemplate(String templateID);
+    void deleteTemplate(String templateID);
 
-    void UpdateTemplate(TemplateModel templateModel);
+    void updateTemplate(TemplateModel templateModel);
 
-    TemplateModel GetTemplate(String templateID);
+    TemplateModel getTemplate(String templateID);
 
-    TemplateModel GetTemplateWithCache(String templateID);
+    TemplateModel getTemplateWithCache(String templateID);
 }

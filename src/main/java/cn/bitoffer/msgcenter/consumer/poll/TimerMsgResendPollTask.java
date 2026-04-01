@@ -46,7 +46,7 @@ public class TimerMsgResendPollTask {
         MsgStatus timerMsgStatus = MsgStatus.Pending;
         MsgStatus recordStatus = null;
 
-        TemplateModel tp = templateService.GetTemplateWithCache(sendMsgReq.getTemplateId());
+        TemplateModel tp = templateService.getTemplateWithCache(sendMsgReq.getTemplateId());
         if(tp == null || tp.getStatus() != TemplateStatus.TEMPLATE_STATUS_NORMAL.getStatus()){
             log.error("定时消息模板不可用，msgId={}, templateId={}", sendMsgReq.getMsgID(), sendMsgReq.getTemplateId());
             timerMsgStatus = MsgStatus.Failed;
@@ -63,7 +63,7 @@ public class TimerMsgResendPollTask {
         }
 
         if (recordStatus != null) {
-            msgRecordService.CreateOrUpdateMsgRecord(sendMsgReq.getMsgID(),sendMsgReq,tp,recordStatus);
+            msgRecordService.createOrUpdateMsgRecord(sendMsgReq.getMsgID(),sendMsgReq,tp,recordStatus);
         }
 
         msgQueueTimerMapper.setStatus(sendMsgReq.getMsgID(), timerMsgStatus.getStatus());
@@ -88,9 +88,9 @@ public class TimerMsgResendPollTask {
 
     private void dispatch(SendMsgReq sendMsgReq) {
         if(sendMsgConf.isMysqlAsMq()){
-            sendMsgManager.SendToMysql(sendMsgReq);
+            sendMsgManager.sendToMysql(sendMsgReq);
             return;
         }
-        sendMsgManager.SendToMq(sendMsgReq);
+        sendMsgManager.sendToMq(sendMsgReq);
     }
 }

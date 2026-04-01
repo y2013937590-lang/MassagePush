@@ -43,37 +43,37 @@ public class MsgCenterController {
 
     @PostMapping(value = "/create_template")
     public ResponseEntity<String> createTemplate(@RequestBody TemplateModel templateModel){
-        String templateId = templateService.CreateTemplate(templateModel);
+        String templateId = templateService.createTemplate(templateModel);
         return ResponseEntity.ok(templateId);
     }
 
     @GetMapping(value = "/get_template")
     public ResponseEntity<TemplateModel> getTemplate(@RequestParam(value = "templateId") String templateId){
-        TemplateModel templateModel= templateService.GetTemplateWithCache(templateId);
+        TemplateModel templateModel= templateService.getTemplateWithCache(templateId);
         return ResponseEntity.ok(templateModel);
     }
 
     @PostMapping(value = "/update_template")
     public ResponseEntity<Void> updateTemplate(@RequestBody TemplateModel templateModel){
-        templateService.UpdateTemplate(templateModel);
+        templateService.updateTemplate(templateModel);
         return ResponseEntity.ok();
     }
 
     @PostMapping(value = "/del_template")
     public ResponseEntity<Void> delTemplate(@RequestParam(value = "templateId") String templateId){
-        templateService.DeleteTemplate(templateId);
+        templateService.deleteTemplate(templateId);
         return ResponseEntity.ok();
     }
 
     @PostMapping(value = "/send_msg")
-    public ResponseEntity<String> send_msg(@RequestBody SendMsgReq sendMsgReq){
-        String msgId = sendMsgService.SendMsg(sendMsgReq);
+    public ResponseEntity<String> sendMsg(@RequestBody SendMsgReq sendMsgReq){
+        String msgId = sendMsgService.sendMsg(sendMsgReq);
         return ResponseEntity.ok(msgId);
     }
 
     @GetMapping(value = "/get_msg_record")
     public ResponseEntity<BaseModel> getMsgRecord(@RequestParam(value = "msgId") String msgId){
-        BaseModel msgRecordModel= msgRecordService.GetMsgRecordWithCache(msgId);
+        BaseModel msgRecordModel= msgRecordService.getMsgRecordWithCache(msgId);
         return ResponseEntity.ok(msgRecordModel);
     }
 

@@ -41,7 +41,7 @@ public class SendMsgManagerImpl implements SendMsgManager{
     DltMessageService dltMessageService;
 
     @Override
-    public String SendToMysql(SendMsgReq sendMsgReq) {
+    public String sendToMysql(SendMsgReq sendMsgReq) {
         // 1. 生成消息 Id; msgId
         MsgQueueModel newMsgModel = new MsgQueueModel();
         if(StringUtils.isEmpty(sendMsgReq.getMsgID())) {
@@ -59,7 +59,7 @@ public class SendMsgManagerImpl implements SendMsgManager{
         newMsgModel.setStatus(MsgStatus.Pending.getStatus());
 
         // 3.根据优先级确定要存入的表的表名    low|middle|high|retry
-        String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.GetPriorityStr(sendMsgReq.getPriority());
+        String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.getPriorityStr(sendMsgReq.getPriority());
 
         MsgQueueModel existedMsg = msgQueueMapper.getMsgById(tableName, sendMsgReq.getMsgID());
         if (existedMsg != null) {
@@ -82,7 +82,7 @@ public class SendMsgManagerImpl implements SendMsgManager{
     }
 
     @Override
-    public String SendToMq(SendMsgReq sendMsgReq) {
+    public String sendToMq(SendMsgReq sendMsgReq) {
         // 1. 生成 MsgID
         if(StringUtils.isEmpty(sendMsgReq.getMsgID())) {
             sendMsgReq.setMsgID(UUID.randomUUID().toString());
@@ -92,7 +92,7 @@ public class SendMsgManagerImpl implements SendMsgManager{
         String mqData = JSONUtil.toJsonString(sendMsgReq);
 
         // 3.根据消息优先级，确定要投递的 Topic    low-topic|middel-topic|high-topic
-        String topic =PriorityEnum.GetPriorityStr(sendMsgReq.getPriority())+Constants.Topic_Tail_MsgQueue;
+        String topic =PriorityEnum.getPriorityStr(sendMsgReq.getPriority())+Constants.Topic_Tail_MsgQueue;
 
         //4. 发送消息到消息队列中转
         kafkaTemplate.send(topic,mqData);
@@ -102,7 +102,7 @@ public class SendMsgManagerImpl implements SendMsgManager{
     }
 
     @Override
-    public String SendToTimer(SendMsgReq sendMsgReq) {
+    public String sendToTimer(SendMsgReq sendMsgReq) {
         // 生成消息 ID
         String msgId = sendMsgReq.getMsgID();
         if (StringUtils.isEmpty(msgId)) {
@@ -139,7 +139,7 @@ public class SendMsgManagerImpl implements SendMsgManager{
     }
 
     @Override
-    public void SendToDlt(SendMsgReq sendMsgReq, PushFailureType failureType, String reason, int retryCount) {
+    public void sendToDlt(SendMsgReq sendMsgReq, PushFailureType failureType, String reason, int retryCount) {
         DltMsgReq dltMsgReq = new DltMsgReq();
         dltMsgReq.setRequest(sendMsgReq);
         dltMsgReq.setFailureType(failureType);

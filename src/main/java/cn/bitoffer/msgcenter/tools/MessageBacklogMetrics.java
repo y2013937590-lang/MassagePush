@@ -63,7 +63,7 @@ public class MessageBacklogMetrics {
     }
 
     private int countQueuePending(int priority) {
-        String tableName = Constants.TableNamePre_MsgQueue + PriorityEnum.GetPriorityStr(priority);
+        String tableName = Constants.TableNamePre_MsgQueue + PriorityEnum.getPriorityStr(priority);
         return msgQueueMapper.countByStatus(tableName, MsgStatus.Pending.getStatus());
     }
 

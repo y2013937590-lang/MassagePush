@@ -16,12 +16,12 @@ public class TimerMsgCache {
     @Resource
     private RedisTemplate<String, Object> redisTemplate;
 
-    public String GetCacheKey(){
+    public String getCacheKey(){
         return "Timer_Msgs";
     }
 
     public void cacheSaveMsgTimePoint(long sendTimestamp){
-        redisTemplate.opsForZSet().add(GetCacheKey(), sendTimestamp, sendTimestamp);
+        redisTemplate.opsForZSet().add(getCacheKey(), sendTimestamp, sendTimestamp);
     }
 
     public void cacheSaveMsgTimePoints(Collection<Long> sendTimestamps){
@@ -38,7 +38,7 @@ public class TimerMsgCache {
 
     public List<String> getOnTimePointsFromCache(){
         try {
-            List<String>  result = excuteScript(GetCacheKey(),0L, System.currentTimeMillis());
+            List<String>  result = excuteScript(getCacheKey(),0L, System.currentTimeMillis());
             return result;
         } catch (Exception e) {
             e.printStackTrace();

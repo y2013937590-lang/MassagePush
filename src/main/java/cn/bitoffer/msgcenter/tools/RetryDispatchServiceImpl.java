@@ -36,7 +36,7 @@ public class RetryDispatchServiceImpl implements RetryDispatchService {
         if (msgRecord == null) {
             log.error("处理失败重试时消息记录缺失，msgId={}, failureType={}", sendMsgReq.getMsgID(), failureType);
             messageMetrics.recordFailureDispatch(failureType, "dlt");
-            sendMsgManager.SendToDlt(sendMsgReq, failureType, reason, 0);
+            sendMsgManager.sendToDlt(sendMsgReq, failureType, reason, 0);
             return;
         }
 
@@ -44,14 +44,15 @@ public class RetryDispatchServiceImpl implements RetryDispatchService {
         if (!isRetryable(failureType)) {
             // 内容错误/地址错误这类问题不会被重试修复，直接沉到 DLT 留待回放排查。
             messageMetrics.recordFailureDispatch(failureType, "dlt");
-            sendMsgManager.SendToDlt(sendMsgReq, failureType, reason, msgRecord.getRetryCount());
+            sendMsgManager.sendToDlt(sendMsgReq, failureType, reason, msgRecord.getRetryCount());
             return;
         }
 
         if (msgRecord.getRetryCount() >= sendMsgConf.getMaxRetryCount()) {
             log.info("消息{}已达到最大重试次数，failureType={}", sendMsgReq.getMsgID(), failureType);
             messageMetrics.recordFailureDispatch(failureType, "dlt");
-            sendMsgManager.SendToDlt(sendMsgReq, failureType, reason, msgRecord.getRetryCount());
+            sendMsgManager.sendToDlt(sendMsgReq, failureType, reason, msgRecord.getRetryCount());
+            messageMetrics.recordFailureDispatch(failureType, "dlt");
             return;
         }
 
@@ -61,7 +62,7 @@ public class RetryDispatchServiceImpl implements RetryDispatchService {
         // 重试统一进入定时队列，既保留原始优先级，也能做指数退避。
         sendMsgReq.setSendTimestamp(System.currentTimeMillis() + computeBackoffMillis(newRetryCount));
         messageMetrics.recordFailureDispatch(failureType, "retry");
-        sendMsgManager.SendToTimer(sendMsgReq);
+        sendMsgManager.sendToTimer(sendMsgReq);
     }
 
     private boolean isRetryable(PushFailureType failureType) {

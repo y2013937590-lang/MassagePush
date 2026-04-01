@@ -30,11 +30,11 @@ public class MysqlMsgPollTask {
     @Async("mysqlMsgDealPoll")
     public void asyncHandleMsg(SendMsgReq req) {
 
-        String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.GetPriorityStr(req.getPriority());
+        String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.getPriorityStr(req.getPriority());
 
         // 走消息发送逻辑
         try{
-            dealMsgManager.DealOneMsg(req);
+            dealMsgManager.dealOneMsg(req);
             // 发送成功
             msgQueueMapper.setStatus(tableName,req.getMsgID(),MsgStatus.Succeed.getStatus());
         }catch (RateLimitException e){

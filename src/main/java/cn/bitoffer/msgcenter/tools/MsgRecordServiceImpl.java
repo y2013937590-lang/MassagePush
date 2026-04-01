@@ -33,17 +33,17 @@ public class MsgRecordServiceImpl implements MsgRecordService {
 
 
     @Override
-    public MsgRecordModel GetMsgRecordWithCache(String msgId) {
-        return getMsgRecordWithCache(msgId);
+    public MsgRecordModel getMsgRecordWithCache(String msgId) {
+        return loadMsgRecordWithCache(msgId);
     }
 
     @Override
-    public MsgRecordModel GetMsgRecord(String msgId) {
+    public MsgRecordModel getMsgRecord(String msgId) {
         return msgRecordMapper.getMsgById(msgId);
     }
 
     @Override
-    public void CreateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status) {
+    public void createMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status) {
         // 6. 存储消息发送记录
         MsgRecordModel msgRd = new MsgRecordModel();
         msgRd.setMsgId(msgId);
@@ -64,7 +64,7 @@ public class MsgRecordServiceImpl implements MsgRecordService {
     }
 
     @Override
-    public void CreateOrUpdateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status) {
+    public void createOrUpdateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status) {
         MsgRecordModel msgRd = msgRecordMapper.getMsgById(msgId);
         if(msgRd == null){
             msgRd = new MsgRecordModel();
@@ -94,17 +94,17 @@ public class MsgRecordServiceImpl implements MsgRecordService {
     }
 
     @Override
-    public MsgRecordModel GetOrCreateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status) {
+    public MsgRecordModel getOrCreateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status) {
         MsgRecordModel msgRecord = msgRecordMapper.getMsgById(msgId);
         if (msgRecord != null) {
             return msgRecord;
         }
-        CreateMsgRecord(msgId, sendMsgReq, tp, status);
+        createMsgRecord(msgId, sendMsgReq, tp, status);
         return msgRecordMapper.getMsgById(msgId);
     }
 
     @Override
-    public boolean TryUpdateStatus(String msgId, MsgStatus currentStatus, MsgStatus targetStatus) {
+    public boolean tryUpdateStatus(String msgId, MsgStatus currentStatus, MsgStatus targetStatus) {
         int updatedRows = msgRecordMapper.updateStatusIfCurrent(msgId, currentStatus.getStatus(), targetStatus.getStatus());
         if (updatedRows > 0) {
             invalidateMsgRecordCache(msgId);
@@ -114,18 +114,18 @@ public class MsgRecordServiceImpl implements MsgRecordService {
     }
 
     @Override
-    public void UpdateStatus(String msgId, MsgStatus status) {
+    public void updateStatus(String msgId, MsgStatus status) {
         msgRecordMapper.setStatus(msgId, status.getStatus());
         invalidateMsgRecordCache(msgId);
     }
 
     @Override
-    public void ResetForReplay(String msgId) {
+    public void resetForReplay(String msgId) {
         msgRecordMapper.resetForReplay(msgId, MsgStatus.Pending.getStatus(), 0);
         invalidateMsgRecordCache(msgId);
     }
 
-    public MsgRecordModel getMsgRecordWithCache(String msgId) {
+    private MsgRecordModel loadMsgRecordWithCache(String msgId) {
         String msgRecordCacheKey = Constants.REDIS_KEY_MES_RECORD+msgId;
         String cacheMr = redisTemplate.opsForValue().get(msgRecordCacheKey);
         MsgRecordModel mr = null;

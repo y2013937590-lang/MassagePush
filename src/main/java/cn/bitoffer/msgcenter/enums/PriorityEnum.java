@@ -15,7 +15,7 @@ public enum PriorityEnum {
         return this.priorty;
     }
 
-    public static String GetPriorityStr(int priorty) {
+    public static String getPriorityStr(int priorty) {
         if (priorty == PRIORITY_LOW.getPriorty()){
             return "low";
         }else if (priorty == PRIORITY_MIDDLE.getPriorty()){

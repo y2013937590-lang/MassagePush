@@ -62,10 +62,10 @@ public class MysqlMsgConsumer {
         }
 
         // 非 leader 节点快速返回，只在到达重试窗口时再抢锁，避免阻塞整个调度线程。
-        log.info("{}消费者作为备用节点，等待成为主节点", PriorityEnum.GetPriorityStr(priorityEnum.getPriorty()));
+        log.info("{}消费者作为备用节点，等待成为主节点", PriorityEnum.getPriorityStr(priorityEnum.getPriorty()));
         boolean isLeader = tryBeLeader(priorityEnum);
         if (isLeader) {
-            log.info("{}优先级消费者从备用节点升级为主节点", PriorityEnum.GetPriorityStr(priorityEnum.getPriorty()));
+            log.info("{}优先级消费者从备用节点升级为主节点", PriorityEnum.getPriorityStr(priorityEnum.getPriorty()));
             isLeaderMap.put(priorityEnum,true);
             nextLockAttemptTimeMap.remove(priorityEnum);
             return;
@@ -75,7 +75,7 @@ public class MysqlMsgConsumer {
 
     private boolean tryBeLeader(PriorityEnum priorityEnum){
         String lockToken = System.currentTimeMillis()+Thread.currentThread().getName();
-        boolean ok = reentrantDistributeLock.lockWithDog(PriorityEnum.GetPriorityStr(priorityEnum.getPriorty())+"_MSG_LEADER_CONSUMER_JAVA",
+        boolean ok = reentrantDistributeLock.lockWithDog(PriorityEnum.getPriorityStr(priorityEnum.getPriorty())+"_MSG_LEADER_CONSUMER_JAVA",
                 lockToken, LOCK_RETRY_INTERVAL_SECONDS);
         if(!ok){
             log.warn("timer consumer get lock failed！");
@@ -87,7 +87,7 @@ public class MysqlMsgConsumer {
     private void consumeMySQLMsg(PriorityEnum priority,int pullNum){
 
         // 1. 根据有限级确定表明
-        String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.GetPriorityStr(priority.getPriorty());
+        String tableName = Constants.TableNamePre_MsgQueue+ PriorityEnum.getPriorityStr(priority.getPriorty());
 
         // 2. 获取一批待处理消息
         List<MsgQueueModel> msgList = msgQueueMapper.getMsgsByStatus(tableName,MsgStatus.Pending.getStatus(),pullNum);

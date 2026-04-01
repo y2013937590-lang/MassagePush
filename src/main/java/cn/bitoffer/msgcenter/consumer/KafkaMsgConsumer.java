@@ -59,7 +59,7 @@ public class KafkaMsgConsumer {
                 // 这里写你对接收到的消息的处理逻辑
                 // 走消息发送逻辑
                 req = JSONUtil.parseObject(msg.toString(),SendMsgReq.class);
-                dealMsgManager.DealOneMsg(req);
+                dealMsgManager.dealOneMsg(req);
                 log.info("Kafka消费成功! Topic:" + topic + ",Message:" + msg);
             } catch (RateLimitException e) {
                 if (req != null) {
@@ -84,4 +84,3 @@ public class KafkaMsgConsumer {
         }
     }
 }
-

@@ -40,19 +40,19 @@ public class DltReplayServiceImpl implements DltReplayService {
         }
 
         SendMsgReq replayReq = buildReplayRequest(dltMsgReq.getRequest(), immediate);
-        TemplateModel templateModel = templateService.GetTemplateWithCache(replayReq.getTemplateId());
+        TemplateModel templateModel = templateService.getTemplateWithCache(replayReq.getTemplateId());
         if (templateModel == null || templateModel.getStatus() != TemplateStatus.TEMPLATE_STATUS_NORMAL.getStatus()) {
             throw new BusinessException(ErrorCode.TEMPLATE_STATUS_ERROR, "模板不可用，无法回放死信");
         }
 
-        MsgRecordModel existedRecord = msgRecordService.GetMsgRecord(replayReq.getMsgID());
+        MsgRecordModel existedRecord = msgRecordService.getMsgRecord(replayReq.getMsgID());
         if (existedRecord != null) {
-            msgRecordService.ResetForReplay(replayReq.getMsgID());
+            msgRecordService.resetForReplay(replayReq.getMsgID());
         }
 
         routeReplay(replayReq);
         if (existedRecord == null) {
-            msgRecordService.CreateMsgRecord(replayReq.getMsgID(), replayReq, templateModel, MsgStatus.Pending);
+            msgRecordService.createMsgRecord(replayReq.getMsgID(), replayReq, templateModel, MsgStatus.Pending);
         }
         return dltMessageService.markReplayed(msgId);
     }
@@ -71,13 +71,13 @@ public class DltReplayServiceImpl implements DltReplayService {
 
     private void routeReplay(SendMsgReq replayReq) {
         if (replayReq.getSendTimestamp() != null) {
-            sendMsgManager.SendToTimer(replayReq);
+            sendMsgManager.sendToTimer(replayReq);
             return;
         }
         if (sendMsgConf.isMysqlAsMq()) {
-            sendMsgManager.SendToMysql(replayReq);
+            sendMsgManager.sendToMysql(replayReq);
             return;
         }
-        sendMsgManager.SendToMq(replayReq);
+        sendMsgManager.sendToMq(replayReq);
     }
 }

@@ -7,19 +7,19 @@ import cn.bitoffer.msgcenter.model.dto.SendMsgReq;
 
 public interface MsgRecordService {
 
-    MsgRecordModel GetMsgRecordWithCache(String msgId);
+    MsgRecordModel getMsgRecordWithCache(String msgId);
 
-    MsgRecordModel GetMsgRecord(String msgId);
+    MsgRecordModel getMsgRecord(String msgId);
 
-    void CreateMsgRecord(String msgId,SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status);
+    void createMsgRecord(String msgId,SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status);
 
-    void CreateOrUpdateMsgRecord(String msgId,SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status);
+    void createOrUpdateMsgRecord(String msgId,SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status);
 
-    MsgRecordModel GetOrCreateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status);
+    MsgRecordModel getOrCreateMsgRecord(String msgId, SendMsgReq sendMsgReq, TemplateModel tp, MsgStatus status);
 
-    boolean TryUpdateStatus(String msgId, MsgStatus currentStatus, MsgStatus targetStatus);
+    boolean tryUpdateStatus(String msgId, MsgStatus currentStatus, MsgStatus targetStatus);
 
-    void UpdateStatus(String msgId, MsgStatus status);
+    void updateStatus(String msgId, MsgStatus status);
 
-    void ResetForReplay(String msgId);
+    void resetForReplay(String msgId);
 }
