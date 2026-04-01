@@ -28,7 +28,7 @@ spring:
     bootstrap-servers: 127.0.0.1:9092
     producer:
       # 发生错误后，消息重发的次数。
-      retries: 0
+      retries: 3
       #当有多个消息需要被发送到同一个分区时，生产者会把它们放在同一个批次里。该参数指定了一个批次可以使用的内存大小，按照字节数计算。
       batch-size: 16384
       # 设置生产者内存缓冲区的大小。
@@ -37,7 +37,11 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       # 值的序列化方式
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
-      acks: 1
+      acks: all
+      properties:
+        # 应用侧可靠性兜底；topic 的 min.insync.replicas 仍需在 Kafka 集群侧单独配置。
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
     consumer:
       # 键的反序列化方式
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
